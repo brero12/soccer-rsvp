@@ -22,7 +22,7 @@ async function loadList(gameId) {
 router.get("/g/:gameId", wrap(async (req, res) => {
   const { game, community, state, confirmed, waitlist } = await loadList(req.params.gameId);
   const strip = (s) => ({ id: s._id, name: s.displayName, ownerId: s.ownerPlayerId,
-                          playerId: s.playerId, isCompanion: s.isCompanion });
+    playerId: s.playerId, isCompanion: s.isCompanion, team: s.team, goals: s.goals, isMvp: s.isMvp });
   res.json({ game, state, timezone: community.timezone,
              confirmed: confirmed.map(strip), waitlist: waitlist.map(strip) });
 }));

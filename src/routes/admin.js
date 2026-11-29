@@ -112,6 +112,8 @@ router.patch("/games/:id", wrap(async (req, res) => {
       const confirmed = await Signup.countDocuments({ gameId: game._id, status: "confirmed" }).session(session);
       if (confirmed > game.maxPlayers)
         throw new HttpError(409, `${confirmed} players are already confirmed but this setup has ${game.maxPlayers} slots. Remove ${confirmed - game.maxPlayers} player(s) first.`);
+      if (game.teamCount === 2)
+        await Signup.updateMany({ gameId: game._id, team: "white" }, { $set: { team: null } }, { session });
       await game.save({ session });
       await promoteWaitlist(game._id, session); // slots increased: waitlist moves up (FIFO)
     });
@@ -155,6 +157,96 @@ router.post("/games/:id/players", wrap(async (req, res) => {
     });
   } finally { session.endSession(); }
   res.status(201).json(created);
+}));
+
+const TEAM_NAMES = ["red", "blue", "white"];
+const cleanIds = (ids) => (Array.isArray(ids) ? ids : []).filter((i) => mongoose.isValidObjectId(i)).slice(0, 100);
+
+async function loadAdminGame(req) {
+  const game = await Game.findById(req.params.id).catch(() => null);
+  if (!game) throw new HttpError(404, "Not found");
+  await assertAdmin(req, game.communityId);
+  return game;
+}
+
+// 1. Clone: same settings, one week later (or the next future week), saved as a draft
+router.post("/games/:id/clone", wrap(async (req, res) => {
+  const src = await loadAdminGame(req);
+  const tz = (await Community.findById(src.communityId)).timezone;
+  let start = DateTime.fromJSDate(src.startsAt, { zone: tz });
+  let end = DateTime.fromJSDate(src.endsAt, { zone: tz });
+  const now = DateTime.now();
+  do { start = start.plus({ weeks: 1 }); end = end.plus({ weeks: 1 }); } while (start < now); // keeps wall-clock time across DST
+
+  const copy = await Game.create({
+    communityId: src.communityId, title: src.title, description: src.description,
+    locationName: src.locationName, locationUrl: src.locationUrl,
+    maxPlayers: src.maxPlayers, maxWaitlist: src.maxWaitlist,
+    teamCount: src.teamCount, playersPerTeam: src.playersPerTeam,
+    startsAt: start.toUTC().toJSDate(), endsAt: end.toUTC().toJSDate(),
+    status: "draft", createdBy: req.player._id,
+  });
+  res.status(201).json(toAdminGame(copy, tz));
+}));
+
+// Everyone on the list, with attendance, team, goals and MVP (admins also see phones)
+router.get("/games/:id/roster", wrap(async (req, res) => {
+  const game = await loadAdminGame(req);
+  const tz = (await Community.findById(game.communityId)).timezone;
+  const signups = await Signup.find({ gameId: game._id, status: { $in: ["confirmed", "waitlist"] } })
+    .sort({ seq: 1 }).populate("playerId", "phone");
+  res.json({
+    game: toAdminGame(game, tz),
+    players: signups.map((s) => ({
+      id: s.id, name: s.displayName, phone: s.playerId?.phone, status: s.status,
+      isCompanion: s.isCompanion, attendance: s.attendance, team: s.team,
+      goals: s.goals, isMvp: s.isMvp,
+    })),
+  });
+}));
+
+// 2. Bulk attendance: ids[] + attended | no_show | unknown
+router.post("/games/:id/attendance", wrap(async (req, res) => {
+  const game = await loadAdminGame(req);
+  const { attendance } = req.body;
+  if (!["attended", "no_show", "unknown"].includes(attendance)) throw new HttpError(400, "Invalid attendance");
+  const r = await Signup.updateMany(
+    { _id: { $in: cleanIds(req.body.ids) }, gameId: game._id, status: "confirmed" },
+    { $set: { attendance } });
+  res.json({ updated: r.modifiedCount });
+}));
+
+// 4. Bulk team assignment: ids[] + red | blue | white | null
+router.post("/games/:id/team", wrap(async (req, res) => {
+  const game = await loadAdminGame(req);
+  const team = req.body.team ?? null;
+  if (team !== null && !TEAM_NAMES.slice(0, game.teamCount).includes(team))
+    throw new HttpError(400, `This game has ${game.teamCount} teams`);
+  const r = await Signup.updateMany(
+    { _id: { $in: cleanIds(req.body.ids) }, gameId: game._id, status: "confirmed" },
+    { $set: { team } });
+  res.json({ updated: r.modifiedCount });
+}));
+
+// 3. Goals and MVP for one player (one MVP per game)
+router.patch("/signups/:id/stats", wrap(async (req, res) => {
+  const s = await Signup.findById(req.params.id).catch(() => null);
+  if (!s || s.status !== "confirmed") throw new HttpError(404, "Player not found on the confirmed list");
+  await assertAdmin(req, s.communityId);
+
+  const set = {};
+  if ("goals" in req.body) {
+    const goals = Number(req.body.goals);
+    if (!Number.isInteger(goals) || goals < 0 || goals > 99) throw new HttpError(400, "Goals must be 0 to 99");
+    set.goals = goals;
+  }
+  if ("isMvp" in req.body) {
+    if (req.body.isMvp)
+      await Signup.updateMany({ gameId: s.gameId, isMvp: true, _id: { $ne: s._id } }, { $set: { isMvp: false } });
+    set.isMvp = !!req.body.isMvp;
+  }
+  await Signup.updateOne({ _id: s._id }, { $set: set });
+  res.json({ ok: true });
 }));
 
 module.exports = router;

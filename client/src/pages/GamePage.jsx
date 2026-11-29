@@ -11,6 +11,12 @@ export default function GamePage() {
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
 
+  const TEAM_CHIP = {
+  red: "bg-red-100 text-red-800",
+  blue: "bg-blue-100 text-blue-800",
+  white: "bg-white text-slate-700 border border-slate-300",
+  };
+
   const load = () => api(`/g/${gameId}`).then(setData).catch((e) => setErr(e.message));
   useEffect(() => {
     load();
@@ -46,7 +52,12 @@ export default function GamePage() {
 
   const Row = ({ s, i, prefix = "" }) => (
     <li className="flex items-center justify-between border-b border-slate-100 py-2">
-      <span>{prefix}{i + 1}. {s.name}{s.isCompanion && <em className="text-slate-400"> (+1)</em>}</span>
+      <span>
+        {prefix}{i + 1}. {s.name}{s.isMvp && " ⭐"}
+        {s.isCompanion && <em className="text-slate-400"> (+1)</em>}
+        {s.team && <span className={`ml-2 rounded-full px-2 text-xs ${TEAM_CHIP[s.team]}`}>{s.team}</span>}
+        {state === "finished" && s.goals > 0 && <span className="ml-2 text-xs text-slate-500">⚽ {s.goals}</span>}
+      </span>
       {open && mine.some((m) => m.id === s.id) && (
         <button onClick={() => drop(s.id)} className="text-sm text-red-600">Drop</button>
       )}

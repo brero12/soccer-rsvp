@@ -8,6 +8,7 @@ import AdminHome from "./pages/admin/AdminHome";
 import GamesList from "./pages/admin/GamesList";
 import GameForm from "./pages/admin/GameForm";
 import Landing from "./pages/Landing";
+import GameRoster from "./pages/admin/GameRoster";
 
 createRoot(document.getElementById("root")).render(
   <BrowserRouter>
@@ -18,6 +19,7 @@ createRoot(document.getElementById("root")).render(
         <Route path="games" element={<GamesList />} />
         <Route path="games/new" element={<GameForm />} />
         <Route path="games/:id/edit" element={<GameForm />} />
+        <Route path="games/:id/roster" element={<GameRoster />} />
       </Route>
       <Route path="*" element={<Landing />} />
     </Routes>

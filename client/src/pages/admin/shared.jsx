@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { api } from "../../api";
 
 const STATE = {
@@ -19,34 +19,43 @@ export const fmtWall = (s) => new Date(s).toLocaleString([], {
 });
 
 export function GameActions({ g, community, onChange }) {
+  const nav = useNavigate();
   const [msg, setMsg] = useState("");
   const link = `${location.origin}/c/${community.slug}/g/${g._id}`;
   const live = ["open", "closed", "finished"].includes(g.state);
 
-  const copyText = async () => {
+  const run = (fn) => async () => { setMsg(""); try { await fn(); } catch (e) { setMsg(e.message); } };
+
+  const copyText = run(async () => {
     const t = await (await fetch(`/api/g/${g._id}/text`)).text();
     await navigator.clipboard.writeText(t);
     setMsg("Copied. Paste it in your WhatsApp group.");
-  };
-  const setStatus = (status) => async () => {
+  });
+  const setStatus = (status) => run(async () => {
     await api(`/admin/games/${g._id}`, { method: "PATCH", body: { status } });
     onChange();
-  };
-  const disable = async () => {
+  });
+  const disable = run(async () => {
     if (!confirm(`Disable "${g.title}"? Players won't be able to see it.`)) return;
     await api(`/admin/games/${g._id}/disable`, { method: "POST" });
     onChange();
-  };
+  });
+  const clone = run(async () => {
+    const copy = await api(`/admin/games/${g._id}/clone`, { method: "POST" });
+    nav(`/admin/games/${copy._id}/edit`); // opens the draft so you can adjust it
+  });
   const btn = "text-sm text-green-700";
 
   return (
     <div className="mt-3 space-y-2">
       <div className="flex flex-wrap gap-4">
+        {live && <Link className={btn} to={`/admin/games/${g._id}/roster`}>Players &amp; stats</Link>}
         {live && <button className={btn} onClick={copyText}>Copy WhatsApp text</button>}
         {live && <a className={btn} target="_blank" rel="noreferrer"
           href={`https://wa.me/?text=${encodeURIComponent(link)}`}>Share link</a>}
         {live && <a className="text-sm text-slate-600" href={link} target="_blank" rel="noreferrer">Open</a>}
         <Link className="text-sm text-slate-600" to={`/admin/games/${g._id}/edit`}>Edit</Link>
+        <button className="text-sm text-slate-600" onClick={clone}>Clone</button>
         {g.state === "draft" && <button className={btn} onClick={setStatus("open")}>Publish</button>}
         {g.state === "disabled" && <button className={btn} onClick={setStatus("open")}>Enable</button>}
         {g.state !== "disabled" && <button className="text-sm text-red-600" onClick={disable}>Disable</button>}

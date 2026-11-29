@@ -1,5 +1,5 @@
 const mongoose = require("mongoose");
-const { Game, Signup, Team, Player, Membership } = require("../models");
+const { Game, Signup, Player, Membership } = require("../models");
 const { HttpError } = require("../utils/http");
 
 const MAX_COMPANIONS = 3;
@@ -77,36 +77,21 @@ async function joinGame({ gameId, actor, companions = [] }) {
   return created;
 }
 
-// Promote waitlisted players while there is room (used after cancel and after maxPlayers increases)
-async function promoteWaitlist(gameId, session, vacatedSignupId = null) {
+// Promote waitlisted players while there is room. The first promoted player
+// inherits the team of the player who dropped.
+async function promoteWaitlist(gameId, session, inheritTeam = null) {
   const game = await Game.findById(gameId).session(session);
   let confirmed = await Signup.countDocuments({ gameId, status: "confirmed" }).session(session);
   let first = true;
   while (confirmed < game.maxPlayers) {
     const next = await Signup.findOneAndUpdate(
       { gameId, status: "waitlist" },
-      { $set: { status: "confirmed" } },
+      { $set: { status: "confirmed", ...(first && inheritTeam ? { team: inheritTeam } : {}) } },
       { sort: { seq: 1 }, new: true, session }
     );
     if (!next) break;
     confirmed++;
-    // The first promoted player takes the team slot the dropped player left
-    if (first && vacatedSignupId) {
-      await Team.updateOne(
-        { gameId, "slots.signupId": vacatedSignupId },
-        { $set: { "slots.$.signupId": next._id } },
-        { session }
-      );
-    }
     first = false;
-  }
-  // If nobody could fill the slot, it stays vacated (null) for the admin
-  if (vacatedSignupId) {
-    await Team.updateOne(
-      { gameId, "slots.signupId": vacatedSignupId },
-      { $set: { "slots.$.signupId": null } },
-      { session }
-    );
   }
 }
 
@@ -136,10 +121,10 @@ async function cancelSignup({ signupId, actor, isAdmin, withCompanions = false }
       for (const id of ids) {
         const s = await Signup.findOneAndUpdate(
           { _id: id, status: { $in: ["confirmed", "waitlist"] } },
-          { $set: { status: "cancelled", cancelledAt: new Date(), cancelledBy: actor._id } },
+          { $set: { status: "cancelled", cancelledAt: new Date(), cancelledBy: actor._id, team: null } },
           { new: false, session }
         ); // returns the doc as it was BEFORE the update
-        if (s && s.status === "confirmed") await promoteWaitlist(s.gameId, session, s._id);
+        if (s && s.status === "confirmed") await promoteWaitlist(s.gameId, session, s.team);
       }
     });
   } finally {

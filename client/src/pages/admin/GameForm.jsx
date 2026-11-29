@@ -13,16 +13,21 @@ export default function GameForm() {
   const [f, setF] = useState(empty);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
+  const [isDraft, setIsDraft] = useState(false);
 
   useEffect(() => {
-    if (!id) return;
-    api(`/admin/games/${id}`).then((g) => setF({
+  if (!id) return;
+  api(`/admin/games/${id}`).then((g) => {
+    setIsDraft(g.state === "draft");          
+    setF({
       title: g.title, description: g.description || "",
       startsAt: g.startsAtLocal, endsAt: g.endsAtLocal,
       locationName: g.locationName || "", locationUrl: g.locationUrl || "",
       teamCount: g.teamCount, playersPerTeam: g.playersPerTeam, maxWaitlist: g.maxWaitlist,
-    })).catch((e) => setErr(e.message));
-  }, [id]);
+      publish: false,                         
+    });
+  }).catch((e) => setErr(e.message));
+}, [id]);
 
   const set = (k) => (e) => setF({ ...f, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value });
   const total = Number(f.teamCount) * Number(f.playersPerTeam || 0);
@@ -31,7 +36,11 @@ export default function GameForm() {
     e.preventDefault(); setErr(""); setBusy(true);
     try {
       const body = { ...f, teamCount: +f.teamCount, playersPerTeam: +f.playersPerTeam, maxWaitlist: +f.maxWaitlist };
-      if (id) { await api(`/admin/games/${id}`, { method: "PATCH", body }); nav("/admin/games"); }
+      if (id) {
+        if (isDraft && f.publish) body.status = "open";
+        await api(`/admin/games/${id}`, { method: "PATCH", body });
+        nav("/admin/games");
+      }
       else { await api("/admin/games", { method: "POST", body: { ...body, communityId: community.id } }); nav("/admin"); }
     } catch (e) { setErr(e.message); } finally { setBusy(false); }
   }
@@ -74,6 +83,12 @@ export default function GameForm() {
       {!id && (
         <label className="col-span-2 flex gap-2 text-sm">
           <input type="checkbox" checked={f.publish} onChange={set("publish")} /> Publish now (uncheck to save as draft)
+        </label>
+      )}
+      {id && isDraft && (
+        <label className="col-span-2 flex gap-2 text-sm">
+          <input type="checkbox" checked={f.publish} onChange={set("publish")} />
+          Publish when saving (leave unchecked to keep it as a draft)
         </label>
       )}
       {err && <p className="col-span-2 text-sm text-red-600">{err}</p>}

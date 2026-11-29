@@ -62,6 +62,9 @@ const signupSchema = new Schema({
   status: { type: String, enum: ["confirmed", "waitlist", "cancelled"], required: true },
   seq: { type: Number, required: true },                  // FIFO order
   attendance: { type: String, enum: ["unknown", "attended", "no_show"], default: "unknown" },
+  team: { type: String, enum: ["red", "blue", "white", null], default: null },
+  goals: { type: Number, default: 0, min: 0 },
+  isMvp: { type: Boolean, default: false },
   addedByAdmin: { type: Boolean, default: false },
   cancelledAt: Date,
   cancelledBy: { type: Types.ObjectId, ref: "Player" },   // audit trail
