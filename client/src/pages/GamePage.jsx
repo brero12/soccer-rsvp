@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { api } from "../api";
 import AuthForm from "../components/AuthForm";
 
@@ -120,6 +120,9 @@ export default function GamePage() {
           <ul>{waitlist.map((s, i) => <Row key={s.id} s={s} i={i} prefix="W" />)}</ul>
         </>)}
       </section>
+      <p className="pb-6 text-center text-sm">
+        <Link to={`/c/${slug}/results`} className="text-green-700 underline">Past games &amp; results</Link>
+      </p>
     </main>
   );
 }

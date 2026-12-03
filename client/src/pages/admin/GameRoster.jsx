@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api } from "../../api";
 import { Badge, fmtWall } from "./shared";
@@ -19,9 +19,19 @@ export default function GameRoster() {
   const [data, setData] = useState(null);
   const [sel, setSel] = useState(new Set());
   const [err, setErr] = useState("");
+  const [score, setScore] = useState({ red: "", blue: "", white: "" });
+  const [msg, setMsg] = useState("");
+  const scoreInit = useRef(false);
 
   const load = () => api(`/admin/games/${id}/roster`).then(setData).catch((e) => setErr(e.message));
   useEffect(() => { load(); }, [id]);
+
+  useEffect(() => {
+    if (!data || scoreInit.current) return;
+    scoreInit.current = true; // only fill the inputs once, so later reloads don't erase what you type
+    const r = data.game.result || {};
+    setScore({ red: r.red ?? "", blue: r.blue ?? "", white: r.white ?? "" });
+  }, [data]);
 
   if (!data) return <p>{err || "Loading…"}</p>;
 
@@ -54,6 +64,24 @@ export default function GameRoster() {
     catch (e) { setErr(e.message); load(); }
   }
 
+  function fillFromGoals() {
+  const sums = {};
+  teams.forEach((t) => {
+    sums[t] = confirmed.filter((p) => p.team === t).reduce((n, p) => n + p.goals, 0);
+  });
+  setScore((s) => ({ ...s, ...sums }));
+}
+
+async function saveScore(clear = false) {
+  setErr(""); setMsg("");
+  try {
+    const body = clear ? {} : Object.fromEntries(teams.map((t) => [t, score[t] === "" ? null : Number(score[t])]));
+    await api(`/admin/games/${id}/result`, { method: "POST", body });
+    if (clear) setScore({ red: "", blue: "", white: "" });
+    setMsg(clear ? "Score cleared." : "Score saved.");
+  } catch (e) { setErr(e.message); }
+}
+
   const b = "rounded-lg border px-3 py-1 text-sm disabled:opacity-40";
 
   return (
@@ -82,6 +110,27 @@ export default function GameRoster() {
       </section>
 
       {err && <p className="rounded bg-red-100 p-2 text-sm text-red-700">{err}</p>}
+
+      <section className="space-y-3 rounded-xl bg-white p-4 shadow">
+        <h3 className="font-semibold">Final score</h3>
+        <div className="flex flex-wrap gap-3">
+          {teams.map((t) => (
+            <label key={t} className="text-sm capitalize">
+              {t}
+              <input type="number" min="0" max="99" value={score[t]}
+                onChange={(e) => setScore({ ...score, [t]: e.target.value })}
+                className="mt-1 block w-20 rounded-lg border border-slate-300 px-2 py-1" />
+            </label>
+          ))}
+        </div>
+        <div className="flex flex-wrap gap-3 text-sm">
+          <button className="rounded-lg bg-green-600 px-3 py-1.5 text-white" onClick={() => saveScore()}>Save score</button>
+          <button className="rounded-lg border px-3 py-1.5" onClick={fillFromGoals}>Use players' goals</button>
+          <button className="text-slate-500" onClick={() => saveScore(true)}>Clear</button>
+        </div>
+        {msg && <p className="text-sm text-green-700">{msg}</p>}
+        <p className="text-xs text-slate-500">Public results page: <b>/c/{/* slug */}results</b> appears once a finished game has data.</p>
+      </section>
 
       <section className="rounded-xl bg-white p-4 shadow">
         <div className="sticky top-0 z-10 -mx-4 -mt-4 space-y-2 rounded-t-xl border-b bg-white p-4">

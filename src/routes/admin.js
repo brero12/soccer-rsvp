@@ -228,6 +228,23 @@ router.post("/games/:id/team", wrap(async (req, res) => {
   res.json({ updated: r.modifiedCount });
 }));
 
+// Final score per team. Send null or "" to clear a team's score.
+router.post("/games/:id/result", wrap(async (req, res) => {
+  const game = await loadAdminGame(req);
+  const valid = ["blue", "red", "white"].slice(0, game.teamCount);
+  const result = {};
+  for (const k of ["red", "blue", "white"]) {
+    const v = req.body[k];
+    if (v === null || v === undefined || v === "") { result[k] = null; continue; }
+    const n = Number(v);
+    if (!valid.includes(k)) throw new HttpError(400, `This game has ${game.teamCount} teams`);
+    if (!Number.isInteger(n) || n < 0 || n > 99) throw new HttpError(400, "Scores must be whole numbers from 0 to 99");
+    result[k] = n;
+  }
+  await Game.updateOne({ _id: game._id }, { $set: { result } });
+  res.json({ ok: true });
+}));
+
 // 3. Goals and MVP for one player (one MVP per game)
 router.patch("/signups/:id/stats", wrap(async (req, res) => {
   const s = await Signup.findById(req.params.id).catch(() => null);

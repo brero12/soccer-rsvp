@@ -49,6 +49,11 @@ const Game = mongoose.model("Game", new Schema({
   signupSeq: { type: Number, default: 0 },
   teamCount: { type: Number, enum: [2, 3], default: 2 },
   playersPerTeam: { type: Number, min: 1, default: 9 },
+  result: {
+    red: { type: Number, min: 0, default: null },
+    blue: { type: Number, min: 0, default: null },
+    white: { type: Number, min: 0, default: null },
+  },
   createdBy: { type: Types.ObjectId, ref: "Player" },
 }, { timestamps: true }));
 

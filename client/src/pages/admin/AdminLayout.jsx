@@ -26,6 +26,8 @@ export default function AdminLayout() {
           <NavLink end to="/admin" className={tab}>Home</NavLink>
           <NavLink end to="/admin/games" className={tab}>Games</NavLink>
           <NavLink to="/admin/games/new" className={tab}>+ New</NavLink>
+          <a className="rounded-lg bg-white px-3 py-2 text-sm shadow" target="_blank" rel="noreferrer"
+              href={`/c/${community.slug}/results`}>Results ↗</a>
           <button className="text-xs text-slate-500"
             onClick={async () => { await api("/auth/logout", { method: "POST" }); setCommunities([]); }}>
             Sign out
