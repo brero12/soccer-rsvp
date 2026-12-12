@@ -159,6 +159,9 @@ export default function Results() {
             )}
 
             <TeamsTable g={g} />
+            <Link to={`/c/${slug}/g/${g.id}/feedback`} className="block text-center text-sm font-medium text-green-700">
+              💬 Comments &amp; MVP vote
+            </Link>
           </div>
         </details>
       ))}

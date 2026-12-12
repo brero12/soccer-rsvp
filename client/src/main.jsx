@@ -10,6 +10,8 @@ import GameForm from "./pages/admin/GameForm";
 import Landing from "./pages/Landing";
 import GameRoster from "./pages/admin/GameRoster";
 import Results from "./pages/Results";
+import Profile from "./pages/Profile";
+import Feedback from "./pages/Feedback";
 
 createRoot(document.getElementById("root")).render(
   <BrowserRouter>
@@ -23,6 +25,8 @@ createRoot(document.getElementById("root")).render(
         <Route path="games/:id/roster" element={<GameRoster />} />
       </Route>
       <Route path="/c/:slug/results" element={<Results />} />
+      <Route path="/profile" element={<Profile />} />
+      <Route path="/c/:slug/g/:gameId/feedback" element={<Feedback />} />
       <Route path="*" element={<Landing />} />
     </Routes>
   </BrowserRouter>

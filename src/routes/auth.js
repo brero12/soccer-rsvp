@@ -6,6 +6,7 @@ const { getAuth } = require("firebase-admin/auth");
 const { Player, Membership, Community } = require("../models");
 const { HttpError, wrap, normalizePhone } = require("../utils/http");
 const { startSession, requirePlayer } = require("../middleware/auth");
+const { POSITIONS, syncDisplayName } = require("../services/players");
 
 const CONSENT_VERSION = "2026-11";
 const limiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 30 });

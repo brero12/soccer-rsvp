@@ -88,4 +88,21 @@ const Team = mongoose.model("Team", new Schema({
   slots: [{ _id: false, signupId: { type: Types.ObjectId, default: null } }],
 }));
 
-module.exports = { Community, Player, Membership, Game, Signup, Team };
+const Comment = mongoose.model("Comment", new Schema({
+  gameId: { type: Types.ObjectId, ref: "Game", required: true, index: true },
+  communityId: { type: Types.ObjectId, required: true },
+  authorId: { type: Types.ObjectId, ref: "Player", required: true },
+  parentId: { type: Types.ObjectId, ref: "Comment", default: null, index: true },
+  text: { type: String, required: true },
+  likes: [{ type: Types.ObjectId, ref: "Player" }],
+}, { timestamps: true }));
+
+const voteSchema = new Schema({
+  gameId: { type: Types.ObjectId, ref: "Game", required: true },
+  voterId: { type: Types.ObjectId, ref: "Player", required: true },
+  signupId: { type: Types.ObjectId, ref: "Signup", required: true },
+}, { timestamps: true });
+voteSchema.index({ gameId: 1, voterId: 1 }, { unique: true }); // one vote per player per game
+const Vote = mongoose.model("Vote", voteSchema);
+
+module.exports = { Community, Player, Membership, Game, Signup, Team, Comment, Vote};

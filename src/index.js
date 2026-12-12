@@ -38,6 +38,7 @@ app.get("/health", (_req, res) => res.send("ok"));
 app.use("/api/auth", require("./routes/auth"));
 app.use("/api/admin", require("./routes/admin"));
 app.use("/api", require("./routes/games"));
+app.use("/api", require("./routes/feedback"));
 
 // ---- Frontend + link preview ----
 const dist = path.join(__dirname, "../client/dist");

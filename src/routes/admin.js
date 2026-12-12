@@ -1,11 +1,12 @@
 const router = require("express").Router();
 const mongoose = require("mongoose");
 const { DateTime } = require("luxon");
-const { Game, Signup, Membership, Community } = require("../models");
+const { Game, Signup, Membership, Community, Player } = require("../models");
 const { HttpError, wrap } = require("../utils/http");
 const { requirePlayer, assertAdmin } = require("../middleware/auth");
 const { promoteWaitlist } = require("../services/games");
 const { gameState } = require("../utils/gameState");
+const { syncDisplayName } = require("../services/players");
 
 router.use(requirePlayer);
 
@@ -194,12 +195,12 @@ router.get("/games/:id/roster", wrap(async (req, res) => {
   const game = await loadAdminGame(req);
   const tz = (await Community.findById(game.communityId)).timezone;
   const signups = await Signup.find({ gameId: game._id, status: { $in: ["confirmed", "waitlist"] } })
-    .sort({ seq: 1 }).populate("playerId", "phone");
+    .sort({ seq: 1 }).populate("playerId", "phone name nickName");
   res.json({
     game: toAdminGame(game, tz),
-    players: signups.map((s) => ({
-      id: s.id, name: s.displayName, phone: s.playerId?.phone, status: s.status,
-      isCompanion: s.isCompanion, attendance: s.attendance, team: s.team,
+        players: signups.map((s) => ({
+      id: s.id, name: s.displayName, fullName: s.playerId?.name, phone: s.playerId?.phone,
+      status: s.status, isCompanion: s.isCompanion, attendance: s.attendance, team: s.team,
       goals: s.goals, isMvp: s.isMvp,
     })),
   });
@@ -263,6 +264,25 @@ router.patch("/signups/:id/stats", wrap(async (req, res) => {
     set.isMvp = !!req.body.isMvp;
   }
   await Signup.updateOne({ _id: s._id }, { $set: set });
+  res.json({ ok: true });
+}));
+
+// Rename a player from the roster. Players with an account get their Name changed;
+// name-only friends just get the label changed.
+router.patch("/signups/:id/name", wrap(async (req, res) => {
+  const s = await Signup.findById(req.params.id).catch(() => null);
+  if (!s) throw new HttpError(404, "Player not found");
+  await assertAdmin(req, s.communityId);
+
+  const name = String(req.body.name || "").trim();
+  if (!name || name.length > 60) throw new HttpError(400, "Name is required (max 60 characters)");
+
+  if (s.playerId) {
+    const p = await Player.findByIdAndUpdate(s.playerId, { $set: { name } }, { new: true });
+    await syncDisplayName(p);
+  } else {
+    await Signup.updateOne({ _id: s._id }, { $set: { displayName: name } });
+  }
   res.json({ ok: true });
 }));
 

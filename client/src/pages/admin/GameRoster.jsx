@@ -21,6 +21,8 @@ export default function GameRoster() {
   const [err, setErr] = useState("");
   const [score, setScore] = useState({ red: "", blue: "", white: "" });
   const [msg, setMsg] = useState("");
+  const [editing, setEditing] = useState(null);
+  const [draft, setDraft] = useState("");
   const scoreInit = useRef(false);
 
   const load = () => api(`/admin/games/${id}/roster`).then(setData).catch((e) => setErr(e.message));
@@ -62,6 +64,14 @@ export default function GameRoster() {
       x.id === p.id ? { ...x, ...patch } : patch.isMvp ? { ...x, isMvp: false } : x) }));
     try { await api(`/admin/signups/${p.id}/stats`, { method: "PATCH", body: patch }); }
     catch (e) { setErr(e.message); load(); }
+  }
+
+  async function rename(p) {
+    setErr("");
+    try {
+      await api(`/admin/signups/${p.id}/name`, { method: "PATCH", body: { name: draft } });
+      setEditing(null); await load();
+    } catch (e) { setErr(e.message); }
   }
 
   function fillFromGoals() {
@@ -158,7 +168,22 @@ async function saveScore(clear = false) {
             <li key={p.id} className="flex flex-wrap items-center gap-2 border-b border-slate-100 py-2">
               <input type="checkbox" className="h-5 w-5" checked={sel.has(p.id)} onChange={() => toggle(p.id)} />
               <div className="min-w-0 flex-1">
-                <p className="truncate">{i + 1}. {p.name}{p.isCompanion && <em className="text-slate-400"> (+1)</em>}</p>
+                {editing === p.id ? (
+                  <div className="flex gap-1">
+                    <input autoFocus className="w-full rounded border px-2 py-0.5 text-sm" value={draft} maxLength={60}
+                      onChange={(e) => setDraft(e.target.value)}
+                      onKeyDown={(e) => { if (e.key === "Enter") rename(p); if (e.key === "Escape") setEditing(null); }} />
+                    <button className="text-sm text-green-700" onClick={() => rename(p)}>Save</button>
+                    <button className="text-sm text-slate-500" onClick={() => setEditing(null)}>✕</button>
+                  </div>
+                ) : (
+                  <p className="truncate">
+                    {i + 1}. {p.name}{p.isCompanion && <em className="text-slate-400"> (+1)</em>}
+                    {p.fullName && p.fullName !== p.name && <span className="text-xs text-slate-400"> ({p.fullName})</span>}
+                    <button title="Edit name" className="ml-1 text-xs text-slate-400"
+                      onClick={() => { setEditing(p.id); setDraft(p.fullName ?? p.name); }}>✏️</button>
+                  </p>
+                )}
                 {p.phone && <p className="text-xs text-slate-400">{p.phone}</p>}
               </div>
               {p.team && <span className={`rounded-full px-2 py-0.5 text-xs ${TEAM[p.team]}`}>{p.team}</span>}

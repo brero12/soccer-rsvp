@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { api } from "../api";
 
-const POSITIONS = ["", "Goalkeeper", "Defender", "Midfielder", "Winger", "Striker", "Any"];
+export const POSITIONS = ["", "Goalkeeper", "Defender", "Midfielder", "Winger", "Striker", "Any"];
 const input = "w-full rounded-lg border border-slate-300 px-3 py-2";
 
-export default function AuthForm({ slug, onDone }) {
-  const [mode, setMode] = useState("register");
+export default function AuthForm({ slug, onDone, defaultMode = "register" }) {
+  const [mode, setMode] = useState(defaultMode);
   const [f, setF] = useState({ joinCode: "", phone: "", name: "", nickName: "",
     position: "", pin: "", consent: false, asGuest: false });
   const [err, setErr] = useState("");

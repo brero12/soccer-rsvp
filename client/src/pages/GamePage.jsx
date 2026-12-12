@@ -78,14 +78,21 @@ export default function GamePage() {
       </header>
       {state === "finished" && <p className="rounded-lg bg-slate-200 p-3 text-center font-semibold">🏁 This game is finished</p>}
       {state === "closed" && <p className="rounded-lg bg-amber-100 p-3 text-center font-semibold">Sign-ups are closed</p>}
-
+      {state === "finished" && (
+        <Link to={`/c/${slug}/g/${gameId}/feedback`}
+          className="block rounded-lg bg-white p-3 text-center text-sm font-medium text-green-700 shadow">
+          💬 Comments &amp; MVP vote
+        </Link>
+      )}
       {err && <p className="rounded bg-red-100 p-2 text-sm text-red-700">{err}</p>}
 
       {!me && open && <AuthForm slug={slug} onDone={setMe} />}
 
       {me && open && (
         <section className="space-y-3 rounded-xl bg-white p-4 shadow">
-          <p className="text-sm text-slate-500">Signed in as <b>{me.nickName || me.name}</b></p>
+          <p className="text-sm text-slate-500">
+            Signed in as <b>{me.nickName || me.name}</b> · <Link to="/profile" className="underline">Edit profile</Link>
+          </p>
           {!joined && (<>
             {companions.map((c, i) => (
               <div key={i} className="flex gap-2">
